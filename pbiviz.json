@@ -1,0 +1,25 @@
+{
+    "visual": {
+        "name": "digitalMixCombo",
+        "displayName": "Digital Mix Combo by Abenathi",
+        "guid": "DigitalMixComboC623AC2CE2D04F3D88AF92655EF33F46",
+        "visualClassName": "Visual",
+        "version": "1.1.0.0",
+        "description": "General-purpose combo chart: stacked, clustered or 100% stacked columns and/or lines (area, smoothing) on primary or secondary axis, any X-axis type, optional special categories (YTD, Total...), reference lines, small multiples, tooltips and cross-filtering.",
+        "supportUrl": "https://learn.microsoft.com/power-bi/developer/visuals/",
+        "gitHubUrl": "https://github.com/nation633/digital-mix-combo"
+    },
+    "apiVersion": "5.11.0",
+    "author": {
+        "name": "Abenathi",
+        "email": "56834716+nation633@users.noreply.github.com"
+    },
+    "assets": {
+        "icon": "assets/icon.png"
+    },
+    "externalJS": [],
+    "style": "style/visual.less",
+    "capabilities": "capabilities.json",
+    "dependencies": null,
+    "stringResources": []
+}

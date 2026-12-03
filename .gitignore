@@ -1,0 +1,23 @@
+node_modules/
+.tmp/
+dist/
+webpack.statistics.*.html
+*.log
+
+# certs used by `pbiviz start`
+.certs/
+*.pfx
+*.pem
+*.key
+*.crt
+
+# env
+.env
+.env.*
+
+# test screenshots / harness output
+test/screenshots/
+test/output/
+preview/
+preview-digitalmix/
+*.harness.png

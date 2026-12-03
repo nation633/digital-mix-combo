@@ -1,0 +1,107 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Combo chart - local harness (EXAMPLE DATA)</title>
+<link rel="stylesheet" href="../.tmp/drop/visual.css">
+<style>html,body{margin:0;background:#EEF1EF} #host{position:absolute;left:10px;top:10px;background:#fff;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+#tag{position:absolute;right:6px;top:4px;font:10px Arial;color:#9aa;z-index:5}</style></head>
+<body><div id="host"></div>
+<script>window.powerbi={visuals:{plugins:{}}};</script>
+<script src="../.tmp/drop/visual.js"></script>
+<script>
+const GUID="DigitalMixComboC623AC2CE2D04F3D88AF92655EF33F46";
+window.__errors=[]; window.addEventListener("error",e=>window.__errors.push(String(e.message)));
+window.__log={select:[],context:[],tooltip:[],clear:0};
+let selected=[]; const selCallbacks=[];
+function mkId(parts){ const key=JSON.stringify(parts); return {getKey:()=>key,getSelector:()=>({data:parts}),equals:o=>o.getKey()===key,includes:o=>o.getKey()===key,parts}; }
+function makeHost(opts){
+  return {
+    locale:"en-US",
+    hostCapabilities:{allowInteractions:true},
+    colorPalette:{isHighContrast:!!opts.hc,foreground:{value:"#FFFF00"},background:{value:"#000000"},foregroundSelected:{value:"#00FFFF"},getColor:()=>({value:"#006341"})},
+    eventService:{renderingStarted(){},renderingFinished(){window.__rendered=(window.__rendered||0)+1},renderingFailed(o,r){window.__errors.push("renderingFailed: "+r)}},
+    tooltipService:{enabled:()=>true,show:a=>window.__log.tooltip.push(["show",a]),move:a=>{},hide:a=>window.__log.tooltip.push(["hide"])},
+    createSelectionManager:()=>({
+      select:(ids,multi)=>{ids=[].concat(ids);window.__log.select.push({keys:ids.map(i=>i.getKey()),multi});selected=multi?selected.concat(ids):ids;return Promise.resolve(selected);},
+      getSelectionIds:()=>selected,
+      clear:()=>{selected=[];window.__log.clear++;return Promise.resolve();},
+      showContextMenu:(id,pos)=>{window.__log.context.push({key:id&&id.getKey?id.getKey():null,pos});return Promise.resolve();},
+      registerOnSelectCallback:cb=>selCallbacks.push(cb),
+      hasSelection:()=>selected.length>0
+    }),
+    createSelectionIdBuilder:()=>{const parts=[];const b={withCategory:(c,i)=>{parts.push(["cat",c.source.displayName,i]);return b;},withSeries:(v,g)=>{parts.push(["series",g.name]);return b;},withMeasure:m=>{parts.push(["m",m]);return b;},createSelectionId:()=>mkId(parts.slice())};return b;},
+    persistProperties:()=>{}
+  };
+}
+// Build a categorical DataView from flat rows: {cat, sm, legend, m:{MEASURE:value}}
+window.makeDataView=function(spec){
+  const {rows, colMeasures, lineMeasures, tipMeasures=[], legendName, smName, objects={}, measureObjects={}, groupObjects={}, formats={}}=spec;
+  const keyOf=r=>JSON.stringify([r.cat,r.sm]);
+  const catRows=[]; const idx=new Map();
+  rows.forEach(r=>{const k=keyOf(r); if(!idx.has(k)){idx.set(k,catRows.length);catRows.push({cat:r.cat,sm:r.sm});}});
+  const legends=legendName?[...new Set(rows.map(r=>r.legend))]:[undefined];
+  const levels=Array.isArray(rows[0].cat)?rows[0].cat.length:1;
+  const names=spec.catNames||["Month_Name"];
+  const conv=v=>spec.catType==="date"&&v!==null?new Date(v):v;
+  const categories=[];
+  for(let k=0;k<levels;k++){
+    const src={displayName:names[k]||("Level"+k),queryName:"Dates."+(names[k]||k),roles:{category:true},format:spec.catFormat};
+    if(spec.catType&&k===levels-1) src.type=spec.catType==="date"?{dateTime:true}:spec.catType==="number"?{numeric:true}:{text:true};
+    categories.push({source:src,values:catRows.map(r=>conv(Array.isArray(r.cat)?r.cat[k]:r.cat)),identity:catRows.map((_,i)=>({i}))});
+  }
+  if(smName) categories.push({source:{displayName:smName,queryName:"Geo."+smName,roles:{smallMultiples:true}},values:catRows.map(r=>r.sm),identity:catRows.map((_,i)=>({i}))});
+  const metaCols=[];
+  const groups=legends.map(lg=>{
+    const vals=[];
+    const add=(m,role)=>{ const src={displayName:m,queryName:"9."+m,roles:{[role]:true},isMeasure:true,format:formats[m],groupName:lg,objects:measureObjects[m]};
+      const arr=catRows.map(()=>null);
+      rows.forEach(r=>{ if(legendName&&r.legend!==lg) return; const v=r.m[m]; if(v!==undefined) arr[idx.get(keyOf(r))]=v; });
+      const col={source:src,values:arr}; vals.push(col); metaCols.push(src); };
+    colMeasures.forEach(m=>add(m,"columnValues")); lineMeasures.forEach(m=>add(m,"lineValues")); tipMeasures.forEach(m=>add(m,"tooltips"));
+    return {name:lg,values:vals,identity:{lg},objects:groupObjects[lg]};
+  });
+  const values=[].concat(...groups.map(g=>g.values));
+  values.grouped=()=>groups;
+  if(legendName) values.source={displayName:legendName,queryName:"T."+legendName,roles:{columnLegend:true}};
+  categories.forEach(c=>metaCols.push(c.source));
+  return {metadata:{columns:metaCols,objects},categorical:{categories,values}};
+};
+let visual=null, current=null;
+window.render=function(dv,viewport,opts){
+  opts=opts||{};
+  const el=document.getElementById("host"); el.textContent=""; selected=[]; window.__log={select:[],context:[],tooltip:[],clear:0};
+  el.style.width=viewport.width+"px"; el.style.height=viewport.height+"px";
+  visual=window.powerbi.visuals.plugins[GUID].create({element:el,host:makeHost(opts)});
+  window.visual=visual;
+  visual.update({dataViews:dv?[dv]:[],viewport,type:2});
+  if(opts.tag!==false){const t=document.createElement("div");t.id="tag";t.textContent="EXAMPLE DATA";el.appendChild(t);}
+  return window.inspect();
+};
+const own=t=>(t.firstChild&&t.firstChild.nodeType===3?t.firstChild.nodeValue:"");
+window.inspect=function(){
+  const el=document.getElementById("host");
+  const texts=[...el.querySelectorAll("svg text")];
+  const labels=[...el.querySelectorAll("text.dmc-label")].map(t=>{const b=t.getBoundingClientRect();return {t:own(t),x:b.left,y:b.top,w:b.width,h:b.height,cls:t.getAttribute("class")};});
+  const overlaps=[];
+  for(let i=0;i<labels.length;i++)for(let j=i+1;j<labels.length;j++){const a=labels[i],b=labels[j]; if(a.x<b.x+b.w-0.5&&b.x<a.x+a.w-0.5&&a.y<b.y+b.h-0.5&&b.y<a.y+a.h-0.5) overlaps.push([a.t,b.t]);}
+  const host=el.getBoundingClientRect();
+  const outside=[...el.querySelectorAll("svg text")].filter(t=>t.textContent).map(t=>t.getBoundingClientRect()).filter(b=>b.width&&(b.left<host.left-1||b.right>host.right+1||b.top<host.top-1||b.bottom>host.bottom+1)).length;
+  const nan=[...el.querySelectorAll("svg *")].some(n=>[...n.attributes].some(a=>/NaN|undefined|Infinity/.test(a.value)));
+  return {
+    landing:(el.querySelector(".dmc-landing")||{}).textContent||null,
+    panels:el.querySelectorAll(".dmc-panel").length,
+    segments:[...el.querySelectorAll("rect.dmc-seg")].map(r=>({x:+r.getAttribute("x"),w:+r.getAttribute("width"),y:+r.getAttribute("y"),h:+r.getAttribute("height"),fill:r.getAttribute("fill")})),
+    paths:[...el.querySelectorAll("path.dmc-line")].map(p=>({d:p.getAttribute("d"),stroke:p.getAttribute("stroke"),dash:p.getAttribute("stroke-dasharray")})),
+    markers:el.querySelectorAll("circle.dmc-marker").length,
+    labels, overlaps, outside, nan,
+    xLabels:[...el.querySelectorAll(".dmc-xaxis text")].map(t=>t.getAttribute("data-label")).filter(Boolean),
+    xTexts:[...el.querySelectorAll(".dmc-xaxis text")].map(t=>({t:t.getAttribute("data-label"),lines:t.querySelectorAll("tspan").length,rot:/rotate/.test(t.getAttribute("transform")||""),txt:t.textContent.replace(t.querySelector("title")?t.querySelector("title").textContent:"","")})),
+    areas:el.querySelectorAll("path.dmc-area").length, refs:el.querySelectorAll("line.dmc-ref").length, refLabels:[...el.querySelectorAll("text.dmc-reflabel")].map(own),
+    scroll:{sw:el.querySelector(".dmc").scrollWidth,cw:el.querySelector(".dmc").clientWidth,ov:getComputedStyle(el.querySelector(".dmc")).overflowX},
+    baseline:(()=>{const g=el.querySelector(".dmc-xaxis line:last-child");return g?+g.getAttribute("y1"):null})(),
+    yLabels:[...el.querySelectorAll(".dmc-panel .dmc-grid text")].map(t=>({t:t.textContent,anchor:t.getAttribute("text-anchor")})),
+    legend:[...el.querySelectorAll(".dmc-legend text")].map(own),
+    families:[...new Set(texts.map(t=>(t.getAttribute("font-family")||"").split(",")[0].replace(/['"]/g,"").trim()))],
+    computedFamilies:[...new Set(texts.map(t=>getComputedStyle(t).fontFamily.split(",")[0].replace(/['"]/g,"").trim()))],
+    errors:window.__errors.slice(), log:window.__log
+  };
+};
+</script></body></html>
